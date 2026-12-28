@@ -43,7 +43,8 @@ export async function POST(req) {
     if (!res.ok) throw new Error(`Anthropic API ${res.status}`);
     const data = await res.json();
     const text = (data.content || []).map((c) => c.text || "").join("");
-    const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    let raw=text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1).replace(/```json|```/g,"").replace(/,\s*([}\]])/g,"$1");
+    let parsed; try{parsed=JSON.parse(raw)}catch{raw=raw.replace(/([0-9])\s*"/g,'$1,"').replace(/"\s*"/g,'","'); parsed=JSON.parse(raw)}
     const ai = validateAiResult(parsed, mock);
     if (!ai) throw new Error("Unusable AI response");
     return NextResponse.json({ ...ai, prompt: promptText });
