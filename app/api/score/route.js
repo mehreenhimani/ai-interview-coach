@@ -27,12 +27,12 @@ export async function POST(req) {
   if (!apiKey) return NextResponse.json({ ...mock, prompt: promptText });
 
   try {
-    const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5";
+    const model = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
-        model, max_tokens: 1400, temperature: 0.2,
+        model, max_tokens: 1400,
         system: "You are a strict but fair PM/AI-PM interview coach. Score only what is in the answer. Never invent experience for the candidate. Reply with JSON only, no markdown fences.",
         messages: [{
           role: "user",
