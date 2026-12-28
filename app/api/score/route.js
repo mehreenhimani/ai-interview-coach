@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { QUESTIONS } from "../../../lib/questions.js";
-import { analyseAnswer, validateAiResult } from "../../../lib/scoring.js";
+import { analyseAnswer, validateAiResult, SCORE_ANSWER_TOOL, extractScoreToolInput } from "../../../lib/scoring.js";
 
 export const runtime = "nodejs";
 
 // Scoring endpoint.
 // - No ANTHROPIC_API_KEY  -> transparent mock (heuristic) scoring, labelled "mock".
-// - Key present server-side -> Claude scores against the same rubric, labelled "claude".
-//   Any failure falls back to mock and says so. The key is never sent to the browser.
+// - Key present server-side -> Claude scores via forced tool-use structured
+//   output (score_answer schema), labelled "claude". Any failure (HTTP error,
+//   missing tool_use block, invalid fields) falls back to mock and says so.
+//   The key is never sent to the browser.
 export async function POST(req) {
   let body;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
@@ -33,19 +35,18 @@ export async function POST(req) {
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model, max_tokens: 1400,
-        system: "You are a strict but fair PM/AI-PM interview coach. Score only what is in the answer. Never invent experience for the candidate. Reply with JSON only, no markdown fences.",
+        system: "You are a strict but fair PM/AI-PM interview coach. Score only what is in the answer. Never invent experience for the candidate. Always call the score_answer tool exactly once with the full structured result.",
+        tools: [SCORE_ANSWER_TOOL],
+        tool_choice: { type: "tool", name: "score_answer" },
         messages: [{
           role: "user",
-          content: `Role: ${role} (${level}) at ${companyType || "a large company"}. Category: ${category}.\nQuestion: ${promptText}\nCandidate answer:\n"""\n${answer}\n"""\nReturn JSON: {"overall":0-100,"scores":{"structure":0-100,"depth":0-100,"metrics":0-100,"aiKnowledge":0-100,"communication":0-100},"verdict":"one sentence","strengths":["..."],"gaps":["specific, actionable"],"outline":["improved answer outline, 4-5 steps"],"followUp":"one probing follow-up question"}`,
+          content: `Role: ${role} (${level}) at ${companyType || "a large company"}. Category: ${category}.\nQuestion: ${promptText}\nCandidate answer:\n"""\n${answer}\n"""\nScore structure, depth, metrics, aiKnowledge and communication (each 0-100), give a one-sentence verdict, strengths, specific actionable gaps, a 4-5 step improved answer outline, and one probing follow-up question. Return it all via the score_answer tool.`,
         }],
       }),
     });
     if (!res.ok) throw new Error(`Anthropic API ${res.status}`);
     const data = await res.json();
-    const text = (data.content || []).map((c) => c.text || "").join("");
-    let raw=text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1).replace(/```json|```/g,"").replace(/,\s*([}\]])/g,"$1");
-    let parsed; try{parsed=JSON.parse(raw)}catch{raw=raw.replace(/([0-9])\s*"/g,'$1,"').replace(/"\s*"/g,'","'); parsed=JSON.parse(raw)}
-    const ai = validateAiResult(parsed, mock);
+    const ai = validateAiResult(extractScoreToolInput(data), mock);
     if (!ai) throw new Error("Unusable AI response");
     return NextResponse.json({ ...ai, prompt: promptText });
   } catch (err) {
