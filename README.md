@@ -1,12 +1,11 @@
 # Interview Coach AI — PM / AI PM interview practice
 
-A local, quality-grade Next.js practice product: timed PM and AI Product Manager
+A quality-grade Next.js practice product, live public beta at https://ai-interview-coach-sooty-omega.vercel.app (pre-revenue; pricing hypothesis only, not charging): timed PM and AI Product Manager
 interview questions with a transparent scoring rubric, specific feedback, an
 improved answer outline, a probing follow-up question, and progress history
 stored in your own browser.
 
-**Status: built and tested locally. Not deployed. No accounts, no payments,
-no secrets in this repo.** Mock scoring works with zero configuration.
+**Status: live public beta, pre-revenue. No accounts; no real payments; no secrets in this repo.** Mock scoring fallback is labelled when Claude is unavailable; a rubric score does not predict hiring.
 
 ## Who it is for
 
@@ -70,7 +69,7 @@ Optional Claude scoring (your key, your cost, server-side only):
 ```bash
 cp .env.example .env.local   # then put YOUR key in .env.local — never commit it
 # ANTHROPIC_API_KEY=...      # unset = mock scoring, fully functional
-# ANTHROPIC_MODEL=claude-sonnet-4-5
+# ANTHROPIC_MODEL=claude-sonnet-5-6
 ```
 
 ## Tech stack
